@@ -237,6 +237,23 @@
 
 <div id="toast"></div>
 
+<!-- Firebase (gedeelde opslag). Vul hieronder je eigen configuratie in, zie de instructies. -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "PLAK_HIER_JE_API_KEY",
+    authDomain: "PLAK_HIER_JE_AUTH_DOMAIN",
+    projectId: "PLAK_HIER_JE_PROJECT_ID",
+    storageBucket: "PLAK_HIER_JE_STORAGE_BUCKET",
+    messagingSenderId: "PLAK_HIER_JE_SENDER_ID",
+    appId: "PLAK_HIER_JE_APP_ID"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+  const scheduleDocRef = db.collection('oma-agenda').doc('schedule');
+</script>
+
 <script>
 (function(){
   const dayNamesNlFull = ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
@@ -272,25 +289,35 @@
   function pad(n){ return String(n).padStart(2,'0'); }
   function dateKey(y,m,d){ return y+'-'+pad(m+1)+'-'+pad(d); }
 
+  function rerenderCurrentScreen(){
+    if(dayScreen.style.display === 'block'){
+      renderHours();
+    } else if(mainScreen.style.display === 'block'){
+      renderMonth();
+    }
+  }
+
   async function loadSchedule(){
     try{
-      const res = await window.storage.get('oma-cal-data', true);
-      schedule = res && res.value ? JSON.parse(res.value) : {};
-    }catch(e){ schedule = {}; }
+      const doc = await scheduleDocRef.get();
+      schedule = doc.exists && doc.data().json ? JSON.parse(doc.data().json) : {};
+    }catch(e){ schedule = {}; toast('Kon gegevens niet laden'); }
   }
   async function saveSchedule(){
     try{
-      await window.storage.set('oma-cal-data', JSON.stringify(schedule), true);
+      await scheduleDocRef.set({ json: JSON.stringify(schedule) });
     }catch(e){ toast('Opslaan lukte niet'); }
   }
+  scheduleDocRef.onSnapshot((doc)=>{
+    schedule = doc.exists && doc.data().json ? JSON.parse(doc.data().json) : {};
+    rerenderCurrentScreen();
+  }, (err)=>{ /* stille fout, initiele load vangt dit al af */ });
+
   async function loadMyName(){
-    try{
-      const res = await window.storage.get('oma-cal-myname', false);
-      myName = res && res.value ? res.value : null;
-    }catch(e){ myName = null; }
+    myName = localStorage.getItem('oma-cal-myname') || null;
   }
   async function saveMyName(name){
-    try{ await window.storage.set('oma-cal-myname', name, false); }catch(e){}
+    localStorage.setItem('oma-cal-myname', name);
   }
 
   function renderMonth(){
@@ -394,8 +421,6 @@
     }
     renderHours();
     await saveSchedule();
-    await loadSchedule();
-    renderHours();
   }
 
   function closeDay(){
