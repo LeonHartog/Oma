@@ -252,6 +252,11 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
   const scheduleDocRef = db.collection('oma-agenda').doc('schedule');
+  if(firebaseConfig.apiKey.indexOf('PLAK_HIER') === 0){
+    window.addEventListener('DOMContentLoaded', ()=>{
+      alert('Let op: de Firebase-configuratie is nog niet ingevuld. Iedereens invoer wordt daardoor nog niet gedeeld of onthouden. Zie de instructies om dit te koppelen.');
+    });
+  }
 </script>
 
 <script>
@@ -454,8 +459,8 @@
     if(!name) return;
     myName = name;
     await saveMyName(name);
-    await loadSchedule();
-    showMain();
+    showMain(); // meteen doorgaan, niet wachten op de database
+    loadSchedule().then(()=>rerenderCurrentScreen()); // gegevens op de achtergrond ophalen
   });
 
   changeNameBtn.addEventListener('click', showNameScreen);
@@ -478,8 +483,12 @@
     viewMonth = now.getMonth();
 
     await loadMyName();
-    await loadSchedule();
-    if(myName){ showMain(); } else { showNameScreen(); }
+    if(myName){
+      showMain();
+      loadSchedule().then(()=>rerenderCurrentScreen());
+    } else {
+      showNameScreen();
+    }
   }
 
   init();
